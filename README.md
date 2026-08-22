@@ -84,24 +84,32 @@ GitHub Actions 会构建以下目标：
 | Linux | x86_64 (`amd64`) | `bhtunneld_<version>_linux_amd64` |
 | Linux | ARM64 (`arm64`) | `bhtunneld_<version>_linux_arm64` |
 
-普通推送到 `main` 和针对 `main` 的 Pull Request 会执行测试、静态检查及四目标交叉编译，并将二进制作为 GitHub Actions artifact 保存；**不会**创建 GitHub Release。
+普通推送到 `main` 会执行测试、静态检查及四目标交叉编译；每次成功的 `main` push 都会自动创建一个 GitHub Release。Pull Request 仅执行验证和构建，不会创建 Release。
 
-维护者推送版本 tag 时会自动创建 GitHub Release 并上传四个二进制和 `checksums.txt`：
+Release 使用 GitHub Actions 运行时的 **UTC 日期分钟**作为 tag，例如：
 
-```bash
-git tag -a v0.1.0 -m 'v0.1.0'
-git push origin v0.1.0
+```text
+202608221133
 ```
+
+二进制名只含平台和架构，例如：
+
+```text
+bhtunneld_darwin_arm64
+bhtunneld_linux_amd64
+```
+
+每个 Release 都附带四个目标二进制和 `checksums.txt`。如果两个工作流在同一分钟内发布，第二个 Release 会自动附加短 commit SHA，避免覆盖已有 Release。
 
 下载后校验并运行（以 macOS Apple Silicon 为例）：
 
 ```bash
 shasum -a 256 -c checksums.txt
-chmod +x bhtunneld_v0.1.0_darwin_arm64
-./bhtunneld_v0.1.0_darwin_arm64 -listen 127.0.0.1:61211
+chmod +x bhtunneld_darwin_arm64
+./bhtunneld_darwin_arm64 -listen 127.0.0.1:61211
 ```
 
-GitHub Actions 还提供手动触发入口用于构建检查；Release 仅在 `v*` tag push 时自动发布。
+GitHub Actions 还提供手动触发入口用于构建检查；手动触发不会自动发布 Release。
 
 ## 启动与命令行参数
 
