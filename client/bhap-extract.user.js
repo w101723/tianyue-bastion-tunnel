@@ -12,8 +12,11 @@
     'use strict';
 
     var TARGET_PATH = '/client/protocol/get';
-    var LOCAL_API = 'http://127.0.0.1:61212/session';
-    var LOCAL_STATUS = 'http://127.0.0.1:61212/status';
+    // 可在页面控制台设置：localStorage.setItem('bhapDaemonURL', 'http://192.0.2.10:61212')
+    // 删除该键可恢复为同机 daemon：localStorage.removeItem('bhapDaemonURL')。
+    var DAEMON_URL = String(localStorage.getItem('bhapDaemonURL') || 'http://127.0.0.1:61212').replace(/\/+$/, '');
+    var LOCAL_API = DAEMON_URL + '/session';
+    var LOCAL_STATUS = DAEMON_URL + '/status';
     var PAGE_DOMAIN = location.origin;
     var currentKey = '';
     var notice = null;
@@ -120,7 +123,7 @@
     function startLiveLogs(panel, status, button) {
         closeLiveLogs();
         panel.textContent = '';
-        liveLogs = new EventSource('http://127.0.0.1:61212/logs/stream');
+        liveLogs = new EventSource(DAEMON_URL + '/logs/stream');
         liveLogs.onmessage = function (event) {
             try {
                 var entry = JSON.parse(event.data);
@@ -211,7 +214,8 @@
         line(notice, '备用终端命令（已尝试复制）:', '#9cf');
         line(notice, command);
         line(notice, '');
-        line(notice, '本次连接将发送至仅绑定 127.0.0.1 的本机 Go 服务。', '#ffd27a');
+        line(notice, '本次连接将发送至本机或已配置的可信网络 Go 服务。', '#ffd27a');
+        line(notice, 'daemon: ' + DAEMON_URL, '#9cf');
 
         var controls = document.createElement('div');
         controls.style.cssText = 'margin-top:5px;display:flex;gap:8px;flex-wrap:wrap';

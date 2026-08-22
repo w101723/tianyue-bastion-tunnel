@@ -2,5 +2,5 @@
 /bhtunneld
 /dist/
 
-# macOS Finder metadata
-.DS_Store
+# Claude Code temporary worktrees
+/.claude/

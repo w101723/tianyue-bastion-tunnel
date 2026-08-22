@@ -34,7 +34,7 @@ bhtunneld（本机）
 本地 SSH 客户端
 ```
 
-控制 API 始终必须绑定回环地址；SSH listener 可按需要只开放本机，也可以按需提供给内网其他设备。
+控制 API 默认监听所有网卡。它不包含认证机制，必须仅部署在可信私有网络中，并使用主机防火墙或安全组限制访问来源；若只在本机浏览器使用，显式绑定 `127.0.0.1`。SSH listener 同样可按需要只开放本机，也可以按需提供给内网其他设备。
 
 ## 目录结构
 
@@ -124,15 +124,15 @@ GitHub Actions 还提供手动触发入口用于构建检查；手动触发不�
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `-listen` | `0.0.0.0:61211` | 本地 SSH tunnel listener。默认允许本机所在内网访问。 |
-| `-control` | `127.0.0.1:61212` | 浏览器 session 交接 API。必须为回环 IP，程序会拒绝非回环绑定。 |
+| `-control` | `0.0.0.0:61212` | 浏览器 session 交接 API。默认监听所有网卡；未认证，必须通过可信网络及防火墙限制访问。 |
 
-只允许本机 SSH 连接的推荐启动方式：
+只允许本机 SSH 和浏览器交接的推荐启动方式：
 
 ```bash
 ./bhtunneld -listen 127.0.0.1:61211 -control 127.0.0.1:61212
 ```
 
-> `-listen` 与 `-control` 必须不同。若将 `-listen` 保持为 `0.0.0.0`，同一内网中能够访问该端口的设备也可以尝试使用该 listener；按最小暴露原则，除非确有需求，建议绑定 `127.0.0.1`。
+默认 `-listen` 与 `-control` 都会监听所有网卡。两者必须使用不同地址。若保留 `0.0.0.0`，同一网络中可达该端口的设备可以访问对应服务；尤其是 control API 能够提交 session、读取状态与日志，必须限制在可信私网并由防火墙/安全组限制来源。
 
 ## 首次使用流程
 
@@ -165,13 +165,25 @@ cd tianyue-bastion-tunnel
 
 在已登录的堡垒机页面内按正常流程点击 SSH/终端连接。userscript 捕获启动响应后，会展示包含“启动本地 Go 隧道”的面板。
 
-点击该按钮后，脚本会向：
+点击该按钮后，脚本会向已配置的 daemon 地址发送本次会话。默认地址为：
 
 ```text
 http://127.0.0.1:61212/session
 ```
 
-发送本次会话。成功时面板会显示 listener 地址与 SSH 命令。
+若 daemon 在可信局域网内的另一台主机，在 portal 页面浏览器控制台设置一次：
+
+```js
+localStorage.setItem('bhapDaemonURL', 'http://192.0.2.10:61212')
+```
+
+刷新页面后 userscript 会将 `/session`、`/status` 与 `/logs/stream` 都指向该地址。恢复同机默认值：
+
+```js
+localStorage.removeItem('bhapDaemonURL')
+```
+
+远程 daemon API 未认证，务必只配置可信私网地址，并先通过防火墙或安全组限制访问。成功时面板会显示 listener 地址与 SSH 命令。
 
 ### 4. 连接本地 listener
 
@@ -257,7 +269,7 @@ daemon 不会拿旧 token 自动重放 `getParam` 请求。
 
 ## 本机控制 API
 
-所有 API 由 `-control` 提供，默认：`http://127.0.0.1:61212`。
+所有 API 由 `-control` 提供，默认监听：`http://0.0.0.0:61212`。客户端访问时请使用 daemon 实际可达的 IP 或主机名，例如 `http://192.0.2.10:61212`；`0.0.0.0` 仅表示监听所有网卡，不能作为浏览器访问地址。
 
 ### `POST /session`
 
@@ -294,7 +306,7 @@ daemon 不会拿旧 token 自动重放 `getParam` 请求。
 | `415` | `Content-Type` 不是 `application/json`。 |
 | `502` | 无法从 portal 获取或处理 `getParam`。此时应在 portal 中重新发起连接。 |
 
-为支持浏览器跨源访问，本地 API 会回显请求的 `Origin`，并响应 Private Network Access 预检。该设计依赖 control listener 强制绑定回环地址；不要通过代理、端口转发或防火墙规则把它暴露到不受信任网络。
+为支持浏览器跨源访问，本地 API 会回显请求的 `Origin`，并响应 Private Network Access 预检。**control API 未认证且默认可通过网络访问**：任何可达该端口的页面/客户端都可能提交 session 或读取状态、日志。必须通过主机防火墙、安全组、VPN 或隔离 VLAN 将其限制为可信来源；不要将它暴露至公共互联网。
 
 ### `GET /status`
 
@@ -365,7 +377,7 @@ debug3: obfuscate_keystroke_timing: starting: interval ~20ms
 
 ## 安全注意事项
 
-- `-control` 必须保持回环绑定；程序会拒绝非 loopback 配置。
+- `-control` 默认监听所有网卡且未认证。仅限可信私网，使用主机防火墙、安全组、VPN 或隔离 VLAN 限制来源；单机使用时请显式改为 `127.0.0.1:61212`。
 - 优先使用 `-listen 127.0.0.1:...`，仅在可信内网共享 listener 时才使用 `0.0.0.0`。
 - TLS 证书校验关闭和旧 cipher 支持仅适用于当前已授权、自签名的内部堡垒机 tunnel endpoint；不要复制到普通互联网服务。
 - token、BHWSID、`auth_key`、`credential`、解密后的参数和握手 JSON 都属于敏感会话材料。不要打印、提交、上传或长期保存。
