@@ -101,6 +101,7 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           gh release create "$TAG" dist/bhtunneld_* dist/checksums.txt \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$SHA" \
             --title "$TAG" \
             --notes "Automated build from commit $SHA"
