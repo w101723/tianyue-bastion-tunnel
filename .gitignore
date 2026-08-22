@@ -1,0 +1,6 @@
+# Local build output
+/bhtunneld
+/dist/
+
+# macOS Finder metadata
+.DS_Store
